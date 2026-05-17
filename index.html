@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<title>Ditto 病歷工作系統</title>
+
+<style>
+body{
+  font-family: Arial;
+  margin:30px;
+  background:#f4f4f4;
+}
+
+.box{
+  background:white;
+  padding:15px;
+  border-radius:10px;
+  margin-bottom:20px;
+}
+
+input{
+  padding:8px;
+  margin:5px;
+}
+
+button{
+  padding:6px 10px;
+  cursor:pointer;
+  margin:2px;
+}
+
+table{
+  width:100%;
+  border-collapse:collapse;
+  background:white;
+}
+
+th,td{
+  border:1px solid #ccc;
+  padding:10px;
+  text-align:center;
+}
+
+th{
+  background:#eee;
+}
+
+.done{
+  background:#d4edda;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Ditto 病歷工作系統</h2>
+
+<div class="box">
+
+  <input id="name" placeholder="姓名">
+  <input id="patientId" placeholder="病歷號">
+  <input id="birthday" placeholder="生日">
+  <input id="note" placeholder="備註">
+
+  <button onclick="addPatient()">新增</button>
+  <button onclick="deleteSelected()">刪除選取</button>
+
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>選</th>
+      <th>姓名</th>
+      <th>病歷號</th>
+      <th>生日</th>
+      <th>備註</th>
+      <th>完成</th>
+      <th>刪除</th>
+    </tr>
+  </thead>
+
+  <tbody id="list"></tbody>
+</table>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  onSnapshot,
+  updateDoc,
+  doc,
+  deleteDoc
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBnq4gh67vXdq21S-wHR6hNb7-lZ4Bz_-I",
+  authDomain: "ditto-med.firebaseapp.com",
+  projectId: "ditto-med",
+  storageBucket: "ditto-med.firebasestorage.app",
+  messagingSenderId: "753954577181",
+  appId: "1:753954577181:web:cd2b452f00648a36415ff4"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+// 🔥 新增（已修改條件）
+window.addPatient = async function(){
+
+  const name = document.getElementById("name").value.trim();
+  const patientId = document.getElementById("patientId").value.trim();
+  const birthday = document.getElementById("birthday").value.trim();
+  const note = document.getElementById("note").value.trim();
+
+  // ✅ 任一欄位有值即可
+  if(!name && !patientId && !birthday && !note){
+    alert("請至少輸入一個欄位");
+    return;
+  }
+
+  await addDoc(collection(db,"patients"),{
+    name,
+    patientId,
+    birthday,
+    note,
+    done:false
+  });
+
+  document.getElementById("name").value="";
+  document.getElementById("patientId").value="";
+  document.getElementById("birthday").value="";
+  document.getElementById("note").value="";
+}
+
+// 即時同步
+onSnapshot(collection(db,"patients"), (snapshot)=>{
+
+  const list = document.getElementById("list");
+  list.innerHTML="";
+
+  snapshot.forEach((d)=>{
+
+    const data = d.data();
+
+    list.innerHTML += `
+      <tr class="${data.done ? 'done':''}">
+
+        <td><input type="checkbox" class="chk" value="${d.id}"></td>
+
+        <td>${data.name || ""}</td>
+        <td>${data.patientId || ""}</td>
+        <td>${data.birthday || ""}</td>
+        <td>${data.note || ""}</td>
+
+        <td>
+          ${data.done
+            ? "✔"
+            : `<button onclick="finish('${d.id}')">完成</button>`
+          }
+        </td>
+
+        <td>
+          <button onclick="deleteOne('${d.id}')">刪除</button>
+        </td>
+
+      </tr>
+    `;
+  });
+
+});
+
+// 完成
+window.finish = async function(id){
+  await updateDoc(doc(db,"patients",id),{done:true});
+}
+
+// 單刪
+window.deleteOne = async function(id){
+  if(!confirm("刪除？")) return;
+  await deleteDoc(doc(db,"patients",id));
+}
+
+// 批刪
+window.deleteSelected = async function(){
+
+  const checks = document.querySelectorAll(".chk:checked");
+
+  if(checks.length===0){
+    alert("未選取");
+    return;
+  }
+
+  if(!confirm("刪除選取？")) return;
+
+  for(let c of checks){
+    await deleteDoc(doc(db,"patients",c.value));
+  }
+}
+
+</script>
+
+</body>
+</html>
